@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Pixel Art</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: playful classroom tool, clean and confident
+   IDEA: a punch card / LED panel where letters become lit squares
+   PICTURE: the live 8-column bit grid, large, clickable
+   COLOUR and TYPE: white or night ground, one ultramarine "on" ink, IBM Plex (punch-card heritage)
+   LAYOUT: modest title, input, grid left with decoder right; stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111216);--ink:light-dark(#111216,#eceef3);--mute:light-dark(#5b6070,#a0a6b5);--line:light-dark(#e3e5ec,#2a2d36);--off:light-dark(#eef0f5,#1d1f27);--panel:light-dark(#f7f8fb,#171920);--on:#2b3bff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;text-wrap:balance;font-weight:700}
+h2{font-size:22px;margin:0 0 12px}
+p{margin:0 0 12px}.mute{color:var(--mute)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding-bottom:0}
+.lede{max-width:62ch;font-size:17px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
+#txt{flex:1 1 260px;font-size:20px;padding:10px 14px;min-height:48px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);font-family:"IBM Plex Mono",monospace;letter-spacing:.05em}
+.chip{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#warn{color:#d0342c;font-size:14px;min-height:1.2em;margin:8px 0 0}
+</style>
+<header class="band top">
+  <h1>Turn words into binary pixel art</h1>
+  <p class="lede mute">Every letter has a number code (ASCII). Written in binary, that number becomes 8 squares: <b>1 = filled</b>, <b>0 = empty</b>. Type a word, or click any square to flip a bit and watch the letter change.</p>
+  <div class="bar">
+    <label for="txt" class="mute" style="position:absolute;left:-9999px">Your message</label>
+    <input id="txt" value="MATH" maxlength="12" autocomplete="off" spellcheck="false" aria-describedby="warn">
+    <button class="chip" data-word="MATH">MATH</button>
+    <button class="chip" data-word="HELLO">HELLO</button>
+    <button class="chip" data-word="GE002">GE002</button>
+    <button class="chip" data-word="ART">ART</button>
+  </div>
+  <p id="warn" role="status"></p>
+</header>
+
+<style>
+.work{display:grid;gap:clamp(20px,3vw,40px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.work{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}}
+.grid{display:grid;gap:6px;align-content:start}
+.row{display:grid;grid-template-columns:2.75rem repeat(8,minmax(0,46px)) minmax(6.5rem,auto);gap:6px;align-items:center}
+.head{font-size:13px;color:var(--mute);text-align:center;font-variant-numeric:tabular-nums}
+.ch{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-family:"IBM Plex Mono",monospace;font-size:20px;font-weight:500;cursor:pointer}
+.sel .ch{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cell{aspect-ratio:1;width:100%;border:0;border-radius:7px;background:var(--off);cursor:pointer;transition:background .15s,transform .15s}
+.cell:hover{transform:scale(.92)}
+.cell.on{background:var(--on)}
+.dots .cell{border-radius:50%}
+.info{display:flex;gap:10px;justify-content:flex-end;font-family:"IBM Plex Mono",monospace;font-size:14px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.info .dec{color:var(--ink);min-width:2.2em;text-align:right}
+.art{gap:4px}.art .row{grid-template-columns:repeat(8,minmax(0,54px));gap:4px}
+.art .ch,.art .info{display:none}.art .cell{border-radius:2px}.art.dots .cell{border-radius:50%}
+.empty{color:var(--mute);padding:40px 0}
+@media(max-width:600px){.row{grid-template-columns:2.25rem repeat(8,minmax(0,1fr)) 2.4rem;gap:4px}.info .bits{display:none}.ch{font-size:17px}}
+.side{display:flex;flex-direction:column;gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.lab{font-size:14px;color:var(--mute);margin:0 0 6px}
+.sum{font-family:"IBM Plex Mono",monospace;font-size:clamp(20px,2.6vw,26px);line-height:1.3;margin:0 0 8px;overflow-wrap:anywhere}
+.sum b{color:var(--on)}
+.res{font-size:17px;margin:0}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.sw{width:44px;height:44px;border-radius:50%;border:3px solid var(--bg);outline:1px solid var(--line);cursor:pointer}
+.sw[aria-pressed=true]{outline:3px solid var(--ink)}
+#binline{font-family:"IBM Plex Mono",monospace;font-size:14px;line-height:1.7;color:var(--mute);margin:0 0 12px;overflow-wrap:anywhere}
+#copyMsg{font-size:14px;color:var(--mute);margin-left:8px}
+</style>
+<main class="band work">
+  <div id="grid" class="grid" aria-label="Binary pattern grid"></div>
+  <aside class="side">
+    <div class="card" id="decode" aria-live="polite"></div>
+    <div class="card">
+      <p class="lab">Colour of the 1s</p>
+      <div class="opts" id="swatches">
+        <button class="sw" style="background:#2b3bff" data-c="#2b3bff" aria-label="Ultramarine" aria-pressed="true"></button>
+        <button class="sw" style="background:#e8432e" data-c="#e8432e" aria-label="Tomato red" aria-pressed="false"></button>
+        <button class="sw" style="background:#0e9f6e" data-c="#0e9f6e" aria-label="Green" aria-pressed="false"></button>
+        <button class="sw" style="background:#f2a900" data-c="#f2a900" aria-label="Gold" aria-pressed="false"></button>
+        <button class="sw" style="background:#8a8f9e" data-c="#8a8f9e" aria-label="Grey" aria-pressed="false"></button>
+      </div>
+      <p class="lab">Style</p>
+      <div class="opts">
+        <button class="chip" id="shSq" aria-pressed="true">Squares</button>
+        <button class="chip" id="shDot" aria-pressed="false">Dots</button>
+        <button class="chip" id="artBtn" aria-pressed="false">Art view (hide numbers)</button>
+      </div>
+      <p class="lab">Full message in binary</p>
+      <p id="binline"></p>
+      <button class="chip" id="copyBtn">Copy binary</button><span id="copyMsg" role="status"></span>
+    </div>
+  </aside>
+</main>
+
+<style>
+.how{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.how div{border-top:2px solid var(--ink);padding-top:12px}
+.how b{display:block;margin-bottom:4px}
+</style>
+<section class="band">
+  <h2>How to read the pattern</h2>
+  <div class="how">
+    <div><b>Place values</b><span class="mute">The 8 columns are worth 128, 64, 32, 16, 8, 4, 2 and 1, powers of 2 from left to right.</span></div>
+    <div><b>Add the filled squares</b><span class="mute">M lights up 64, 8, 4 and 1. 64 + 8 + 4 + 1 = 77.</span></div>
+    <div><b>Look up the code</b><span class="mute">In ASCII, 77 means “M”. Every row decodes to one character.</span></div>
+    <div><b>Classroom challenge</b><span class="mute">Switch on Art view, show only the pattern, and let classmates decode the hidden word.</span></div>
+  </div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const inp=$('#txt'),grid=$('#grid'),dec=$('#decode'),bin=$('#binline'),warn=$('#warn');
+const PV=[128,64,32,16,8,4,2,1];
+let codes=[],sel=0,art=false,dots=false;
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const printable=c=>c>=32&&c<=126;
+const label=c=>c===32?'␣':printable(c)?String.fromCharCode(c):'?';
+const b8=c=>c.toString(2).padStart(8,'0');
+
+function fromText(){
+  const chars=[...inp.value].slice(0,12);
+  const bad=chars.some(ch=>ch.codePointAt(0)>126);
+  codes=chars.map(ch=>{const c=ch.codePointAt(0);return c>126?63:c});
+  warn.textContent=bad?'Only basic English letters, digits and symbols (ASCII) fit in this 8-bit code. Others show as “?”.':'';
+  if(sel>=codes.length)sel=Math.max(0,codes.length-1);
+  render();
+}
+function syncInput(){inp.value=codes.map(c=>printable(c)?String.fromCharCode(c):'?').join('')}
+
+function render(focus){
+  grid.className='grid'+(art?' art':'')+(dots?' dots':'');
+  if(!codes.length){grid.innerHTML='<p class="empty">Type something above to see its pattern.</p>';dec.innerHTML='<p class="lab">Nothing to decode yet.</p>';bin.textContent='';return}
+  let h=art?'':'<div class="row head" aria-hidden="true"><span></span>'+PV.map(v=>`<span>${v}</span>`).join('')+'<span></span></div>';
+  h+=codes.map((c,r)=>{
+    const bits=b8(c);
+    return `<div class="row${r===sel?' sel':''}"><button class="ch" data-r="${r}" aria-label="Decode row ${r+1}">${esc(label(c))}</button>`+
+      [...bits].map((b,i)=>`<button class="cell${b==='1'?' on':''}" data-r="${r}" data-i="${i}" aria-pressed="${b==='1'}" aria-label="Row ${r+1}, ${PV[i]} place, ${b==='1'?'on':'off'}"></button>`).join('')+
+      `<span class="info"><span class="bits">${bits}</span><span class="dec">${c}</span></span></div>`;
+  }).join('');
+  grid.innerHTML=h;
+  bin.textContent=codes.map(b8).join(' ');
+  decode();
+  if(focus){const el=grid.querySelector(focus);if(el)el.focus()}
+}
+
+function decode(){
+  const c=codes[sel],bits=b8(c);
+  const parts=PV.filter((v,i)=>bits[i]==='1');
+  const what=c===32?'a space':printable(c)?'“'+String.fromCharCode(c)+'”':'not a printable character';
+  dec.innerHTML=`<p class="lab">Decoding row ${sel+1}: ${bits}</p>`+
+    `<p class="sum">${parts.length?parts.join(' + '):'0'} = <b>${c}</b></p>`+
+    `<p class="res">${c} in ASCII is <b>${esc(what)}</b></p>`;
+}
+
+inp.addEventListener('input',fromText);
+document.querySelectorAll('[data-word]').forEach(b=>b.addEventListener('click',()=>{inp.value=b.dataset.word;sel=0;fromText()}));
+
+grid.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const r=+b.dataset.r;sel=r;
+  if(b.classList.contains('cell')){
+    const i=+b.dataset.i;codes[r]^=(1<<(7-i));syncInput();
+    render(`.cell[data-r="${r}"][data-i="${i}"]`);
+  }else render(`.ch[data-r="${r}"]`);
+});
+
+$('#swatches').addEventListener('click',e=>{
+  const b=e.target.closest('.sw');if(!b)return;
+  document.documentElement.style.setProperty('--on',b.dataset.c);
+  document.querySelectorAll('.sw').forEach(s=>s.setAttribute('aria-pressed',s===b));
+});
+const shSq=$('#shSq'),shDot=$('#shDot'),artBtn=$('#artBtn');
+shSq.addEventListener('click',()=>{dots=false;shSq.setAttribute('aria-pressed',true);shDot.setAttribute('aria-pressed',false);render()});
+shDot.addEventListener('click',()=>{dots=true;shDot.setAttribute('aria-pressed',true);shSq.setAttribute('aria-pressed',false);render()});
+artBtn.addEventListener('click',()=>{art=!art;artBtn.setAttribute('aria-pressed',art);render()});
+
+$('#copyBtn').addEventListener('click',()=>{
+  const msg=$('#copyMsg');
+  try{navigator.clipboard.writeText(bin.textContent).then(()=>msg.textContent='Copied',()=>msg.textContent='Copy not allowed here')}
+  catch(err){msg.textContent='Copy not allowed here'}
+  setTimeout(()=>msg.textContent='',2500);
+});
+
+fromText();
+}
+</script>
+</body>
+</html>
